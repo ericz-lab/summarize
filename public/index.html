@@ -25,8 +25,7 @@
     <!-- The space's Fix this button (docs/feedback.md): shows only when Settings → Fix this turns it on for this app. -->
     <script>(function(){var s=document.createElement("script");s.src="/_space/feedback.js";s.defer=true;document.head.appendChild(s)})()</script>
   </head>
-  <body>
-    <!-- Full-bleed: the bar and main fill the window; nothing frames the app. -->
+  <body data-view="result">
     <header class="bar">
       <img class="logo" src="../icon.svg" alt="" />
       <h1 data-i18n="title"></h1>
@@ -38,8 +37,103 @@
         <button type="button" class="theme" id="theme"></button>
       </div>
     </header>
-    <main>
-      <p id="message" data-i18n="loading"></p>
+    <nav class="views" id="views" role="tablist">
+      <button type="button" role="tab" data-view="list" data-i18n="viewList"></button>
+      <button type="button" role="tab" data-view="result" data-i18n="viewResult"></button>
+      <button type="button" role="tab" data-view="chat" data-i18n="viewChat"></button>
+    </nav>
+    <main class="cols">
+      <aside class="col list" id="list">
+        <div class="list-head"><button type="button" class="btn" id="new" data-i18n="new"></button></div>
+        <ul class="items" id="items"></ul>
+        <p class="muted line" id="list-empty" hidden data-i18n="listEmpty"></p>
+      </aside>
+
+      <section class="col result" id="result">
+        <form class="new" id="new-form" novalidate>
+          <h2 data-i18n="formTitle"></h2>
+          <label class="field">
+            <span data-i18n="linkLabel"></span>
+            <input id="link" type="url" inputmode="url" autocomplete="off" spellcheck="false" />
+          </label>
+          <div class="or"><span data-i18n="or"></span></div>
+          <div class="drop" id="drop" tabindex="0" role="button">
+            <span id="drop-text" data-i18n="dropHint"></span>
+            <span class="muted" data-i18n="dropTypes"></span>
+            <input type="file" id="file" hidden accept=".pdf,.txt,.md,.markdown,.mp3,.m4a,.wav,.flac,.aac,.ogg,.opus,.aiff,.wma,.mp4,.mov,.m4v,.mkv,.webm,.mpeg,.mpg,.avi,.wmv,.flv,application/pdf,text/plain,text/markdown,audio/*,video/*" />
+          </div>
+          <div class="picked" id="picked" hidden>
+            <span id="picked-name"></span>
+            <button type="button" class="link-btn" id="picked-clear" data-i18n="remove"></button>
+          </div>
+          <div class="opts">
+            <label class="field"><span data-i18n="length"></span>
+              <select id="length">
+                <option value="short" data-i18n="lenShort"></option>
+                <option value="medium" data-i18n="lenMedium"></option>
+                <option value="long" data-i18n="lenLong"></option>
+              </select>
+            </label>
+            <label class="field"><span data-i18n="language"></span>
+              <select id="language">
+                <option value="page" data-i18n="langPage"></option>
+                <option value="zh" data-i18n="langZh"></option>
+                <option value="en" data-i18n="langEn"></option>
+                <option value="auto" data-i18n="langAuto"></option>
+              </select>
+            </label>
+          </div>
+          <button type="submit" class="primary" id="submit" data-i18n="submit"></button>
+          <p class="muted line" id="form-msg" role="status"></p>
+          <details class="adv">
+            <summary data-i18n="advanced"></summary>
+            <label class="check"><input type="checkbox" id="allow-private" /> <span data-i18n="allowPrivate"></span></label>
+            <p class="muted small" data-i18n="allowPrivateHint"></p>
+          </details>
+        </form>
+
+        <div class="item" id="item" hidden>
+          <div class="toolbar">
+            <h2 id="item-title"></h2>
+            <div class="actions">
+              <a class="icon" id="act-open" target="_blank" rel="noopener noreferrer"></a>
+              <button type="button" class="icon" id="act-copy"></button>
+              <a class="icon" id="act-download"></a>
+              <button type="button" class="icon" id="act-again"></button>
+              <button type="button" class="icon" id="act-delete"></button>
+            </div>
+          </div>
+          <div class="again" id="again" hidden>
+            <label class="field"><span data-i18n="length"></span>
+              <select id="again-length">
+                <option value="short" data-i18n="lenShort"></option>
+                <option value="medium" data-i18n="lenMedium"></option>
+                <option value="long" data-i18n="lenLong"></option>
+              </select>
+            </label>
+            <label class="field"><span data-i18n="language"></span>
+              <select id="again-language">
+                <option value="zh" data-i18n="langZh"></option>
+                <option value="en" data-i18n="langEn"></option>
+                <option value="auto" data-i18n="langAuto"></option>
+              </select>
+            </label>
+            <button type="button" class="btn" id="again-go" data-i18n="againGo"></button>
+            <button type="button" class="link-btn" id="again-cancel" data-i18n="cancel"></button>
+          </div>
+          <div class="tabs" role="tablist">
+            <button type="button" role="tab" data-tab="summary" data-i18n="tabSummary"></button>
+            <button type="button" role="tab" data-tab="text" data-i18n="tabText"></button>
+            <span class="meta muted" id="item-meta"></span>
+          </div>
+          <div class="scroll" id="item-body"></div>
+        </div>
+      </section>
+
+      <aside class="col chat" id="chat">
+        <p class="muted line" id="chat-empty"></p>
+        <div class="chat-mount" id="chat-mount" hidden></div>
+      </aside>
     </main>
     <script type="module" src="./app.ts"></script>
   </body>

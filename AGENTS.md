@@ -1,44 +1,115 @@
-# Summarize
+# Summarize (链接总结)
 
-An ai-space app made inside ai-space. This directory is its source; what runs is the installed
-package, made from it by `space app build summarize`.
+An ai-space app: the person pastes a link (web page, YouTube, podcast, a PDF URL) or drops a file
+(PDF, text, Markdown, audio, video); the app extracts the content with the open-source `summarize`
+CLI and shows a summary beside the full text, with a conversation about that content. Every
+summary stays in a library. This directory is its source; what runs is the installed package,
+made from it by `space app build summarize`. Licence: MIT (`LICENSE`).
 
-- `space.yaml` - the app's declaration (spec 2, docs/app-packages.md in ai-space). Raise nothing by
-  hand: `space app build` raises the patch version each time.
-- `server.ts` - the process ai-space starts on demand, with `PORT`. Loopback only. `/healthz` must
-  answer.
-- `public/` - the page, bundled by Bun's HTML import. Use relative URLs.
-- `model.ts` - `ask(prompt, { tag })` calls the Space's model service.
+It does not track channels or feeds; it summarises one link or file at a time.
 
-Rules: Bun and its built-in APIs only (`Bun.serve`, `bun:sqlite`, `fetch`), no `node_modules`; keep
-data under the directory in `SPACE_APP_DATA_DIR` when the app needs to keep any. After a change, run
-`space app build summarize` and open the app to check it.
+## How it works
 
-Keep what the template already does. Each of these was once fixed by hand in many apps:
+1. **Extract** (`src/cli.ts`). The upstream CLI is used for extraction only:
+   `summarize <input> --extract --json --format md --firecrawl off --timestamps --timeout 2m
+   --max-extract-characters 1000000 --metrics off --no-cache --plain`, plus for links
+   `--markdown-mode readability --youtube web --embedded-video auto`. The environment is an
+   allowlist (`toolEnv`): PATH, LANG/LC_ALL, proxy variables and SSL_CERT_FILE are passed through;
+   HOME, USERPROFILE, XDG_*, TMPDIR point into `$SPACE_APP_DATA_DIR/tool/`; NO_COLOR,
+   SUMMARIZE_LOCALE=en, SUMMARIZE_DISABLE_LOCAL_WHISPER_CPP=1 and npm cache settings are set.
+   Nothing else: no API key, provider base URL, model, CLI-provider path or transcriber command
+   ever reaches the tool, so its own summarising, Firecrawl, Apify, OCR and every transcription
+   provider cannot run. The working directory is an empty `tool/work/` (the CLI merges `./.env`).
+   The CLI's own `env` report (`hasOpenAIKey`, ...) is stored per run as `run.toolKeysSeen` and
+   must always be `[]`. Text and Markdown files are read directly (the CLI refuses them in
+   extract mode); local audio/video files never go to the CLI.
+   **Which CLI**: a `summarize` binary on PATH that answers `--version`, else
+   `npx -y @steipete/summarize@0.26.1` when Node 24+ and npx are on PATH, else the error
+   `cli_missing`. The choice is recorded per run (`run.extractor`, `run.argv`, `run.envNames`).
+2. **Transcribe** (`src/media.ts`) media without captions: a dropped audio/video file, a direct
+   media link (downloaded with every redirect re-checked), or a page whose extraction has no
+   transcript (YouTube without captions, podcasts) through `yt-dlp`. The audio is cut with
+   `ffmpeg` into 10-minute mono 64 kbit/s MP3 parts (~4.8 MB, under the 25 MB limit) and each part
+   goes to `POST $SPACE_API_URL/api/speech/transcribe` (tag `transcribe`); segments are joined with
+   the parts' offsets (ffprobe durations). A 503 there is `speech_unavailable` (no speech provider
+   on this Space).
+3. **Summarise** (`src/summary.ts`): one `ask()` (template `model.ts`) with tag `summary`: a gist
+   paragraph, `## Key points`, and for timed media `## Timeline` with `[m:ss]` stamps. Content over
+   120,000 characters is cut into parts of at most 100,000 (tag `summary-part`) and the notes are
+   merged (tag `summary`); `run.summaryParts` > 1 makes the page say so. No model is named.
+4. **Conversation**: the Space's chat widget. `server.ts` proxies `/space/chat/*` to
+   `$SPACE_API_URL/api/chat/*` with the app token; the page loads `space/chat/widget.js` at run
+   time and mounts it with `scope: "item:<id>"`; `context()` hands over the title, source,
+   summary and the first 150,000 characters of the extracted text. No agent is declared.
 
-- **Usage.** `public/index.html` loads `/_space/usage.js`, so the panel shows the app's time in use.
-  Keep the line in every page.
-- **Fix this.** `public/index.html` also loads `/_space/feedback.js`, the space's Fix this (随手改) button.
-  Keep it in every page. What a person sends with it becomes an ai-todo task that the Fix Engineer fixes
-  by this file's rules, so keep the rules, the checks and the deploy channel here current.
-- **Models.** Call models through `model.ts` and give each call a `tag` (`translate`, `summary`).
-  Never name a model: the Space chooses it, and the operator can change it per app and tag.
-- **Timeouts.** `server.ts` sets `idleTimeout: 255` and `model.ts` turns off fetch's timeout. A
-  stream or a long model call would otherwise be cut after 10 s or 5 minutes.
-- **Phone width.** `style.css` keeps the page from growing wider than the screen. Check every page
-  at 375 px and 1440 px wide, in both languages and both themes; long words, URLs, tables and
-  images must not widen it.
-- **Full-bleed.** The page fills the window edge to edge on a desktop and a phone: no page padding,
-  outer border, rounded card or shadow around the app. Regions touch the edges and are split by
-  1px rules (`.bar`, `main` in `style.css`).
-- **Chinese and English.** Every visible string, `aria-label` and `title` included, is in the `zh`
-  and `en` dictionaries in `app.ts` and goes through `t()`; mark fixed text in `index.html` with
-  `data-i18n`. The 中 / EN switch in the top bar stays. The page takes a `?lang=` hint, then the saved
-  choice, then the browser. Give `space.yaml` an `i18n: zh:` title and description too.
-- **Theme.** The button in the top bar cycles system → light → dark; the default follows the
-  system and the choice is saved. The inline script in `<head>` applies it before the first paint;
-  keep it there. Colors are the tokens at the top of `style.css`, with the dark set written twice
-  (system dark and `data-theme="dark"`). Use the tokens, not fixed colors.
-- **Icon.** `icon.svg` is the panel tile and the browser tab icon.
-- **No fixed hosts.** Never write a host name, a machine name or a public URL into the code. Use
-  relative URLs in the page and `SPACE_API_URL` on the server.
+Processing runs in the server (`src/pipeline.ts`): a queue, two items at a time, followed by the
+page over SSE (`GET /api/events`). It survives the tab closing: `launch.idleTimeoutMs` is 2 h and
+every run has a deadline of 110 min from the request that queued it, so the Space's idle stop
+never cuts a run. On start (and on SIGTERM) items still running are marked `interrupted`; the
+page offers Retry (`POST /api/items/:id/retry`: summary only when the text is stored).
+
+**Fetch safety** (`src/urlsafe.ts`): only http(s) links without credentials; a host that is or
+resolves to a loopback, private, link-local, CGNAT or multicast address, or a bare/`.local` name,
+is refused (`private_address`) unless the setting "Allow links to this computer and its local
+network" (`PUT /api/settings {allowPrivate}`) is on. Checked when the item is created and again
+when it runs; direct media downloads re-check every redirect. Limit: the CLI and yt-dlp resolve
+and follow redirects themselves, so a hostile DNS answer or redirect to a private address after the
+check is not caught.
+
+## What a machine needs
+
+- Node.js 24+ with npx (the CLI runs through npx; first run downloads it), or a `summarize`
+  binary on PATH.
+- `uv` (uvx) for PDFs and for clean Markdown from web pages: the CLI converts with
+  `uvx markitdown` (local, no AI). Without uv, web pages still extract as plain text and PDFs fail
+  with `pdf_needs_uv`.
+- Optional: `yt-dlp` (media links without captions), `ffmpeg`/`ffprobe` (cutting audio; without it
+  only an audio file under 25 MB can be transcribed). Each missing one fails only its own case
+  (`needs_ytdlp`, `needs_ffmpeg`).
+- A speech provider on the Space for media without captions; a model for summaries and chat.
+
+## Files
+
+- `space.yaml`: spec 2; no `agents`; `idleTimeoutMs: 7200000`; backup excludes `tool/`, `work/`.
+- `server.ts`: routes (`/api/items`, `/api/items/:id`, `.../resummarize`, `.../retry`,
+  `.../markdown`, `.../media`, `/api/events`, `/api/status`, `/api/settings`), the chat proxy.
+- `src/cli.ts` CLI runner and JSON parsing; `src/media.ts` audio, splitting, speech;
+  `src/pipeline.ts` queue; `src/summary.ts` prompts; `src/db.ts` storage; `src/urlsafe.ts`;
+  `src/kinds.ts`; `src/http.ts` input checks and the Markdown download; `src/errors.ts` codes;
+  `src/shared.ts` timestamp links (server and page).
+- `public/`: `index.html`, `app.ts` (zh/en dictionaries, every error code in both), `md.ts` (own
+  escaping Markdown renderer: no raw HTML, only http(s) links, `rel="noopener noreferrer"`,
+  images shown as alt text), `style.css` (template tokens).
+- `tests/server.test.ts`; `third_party/summarize/` upstream licence and attribution.
+
+## Data (`$SPACE_APP_DATA_DIR`)
+
+- `summarize.db`: `items` (source_url, file_name, kind web/youtube/podcast/pdf/file/audio/video,
+  title, site, duration, word_count, status queued/extracting/transcribing/summarising/done/failed,
+  error_code, error_detail, extracted Markdown, segments JSON, summary Markdown, options JSON,
+  run JSON (extractor, argv, envNames, steps with ms, summaryParts, speechProvider,
+  transcriptSource, toolKeysSeen), progress JSON, timestamps, deadline_at); `settings`.
+- `uploads/<id>/<file>`: dropped files. `work/<id>/`: temporary audio, removed after each run.
+- `tool/`: the CLI's isolated home, npm and uv caches, temp; safe to delete.
+
+## Upstream
+
+github.com/steipete/summarize, MIT, commit d8c49b4, npm `@steipete/summarize` 0.26.1. Read its
+`.agents/skills/summarize/SKILL.md`, `docs/extract-only.md`, `docs/youtube.md`, `docs/media.md`,
+`docs/config.md`. To update: read the CHANGELOG of the new version for new flags, providers or
+environment variables that could reach AI (anything that reads a key, a config file or calls a
+model in extract mode), adjust `extractArgs`/`toolEnv`, raise `PINNED_VERSION` in `src/cli.ts`,
+then run the checks below and one link, one YouTube video with captions and one PDF.
+
+## Rules (from the template)
+
+Keep `/_space/usage.js` and `/_space/feedback.js` in `index.html`; every visible string in both
+dictionaries; the theme script in `<head>`; tokens, not fixed colours; full-bleed; one filled
+button per screen; relative URLs; never name a model; never pass a key to a tool.
+
+## Checks and deploy
+
+- `bun test` in this directory (use a temporary HOME on the Mac).
+- `space app build summarize`, then `curl -s $API/api/apps/summarize`.
+- Look at the page at 1440 and 375 px, zh and en, light and dark.
+- Deploy channel: `space app build summarize` on the machine (no git remote).

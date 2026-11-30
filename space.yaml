@@ -2,22 +2,31 @@
 # (docs/app-packages.md, spec 2). Change it here, then `space app build summarize`.
 spec: 2
 name: summarize
-version: 0.1.0
+version: 0.1.5
 title: Summarize
-description: Paste a link or drop a file and get a summary beside the full text, for web pages, videos, podcasts and documents.
+description: Paste a link or drop a file and get a summary beside the full text, for web pages, videos, podcasts and documents. Content is extracted with the open-source tool and skill summarize by steipete (github.com/steipete/summarize, MIT).
 icon: icon.svg
+repo: https://github.com/ericz-lab/summarize.git
+i18n:
+  zh:
+    title: 链接总结
+    description: 粘贴一个链接或拖入一个文件，在全文旁边得到一份总结，适用于网页、视频、播客和文档。内容提取使用开源工具和 skill summarize（作者 steipete，github.com/steipete/summarize，MIT）。
 requires:
   spaceApi: 1
   bun: 1.3.0
 offline:
-  features: [Everything]
-  online: []
-# The app's own process: ai-space gives it PORT and starts it when someone opens it.
+  features: [The library of past summaries and their full text]
+  online: [Reading links, Summaries and the conversation through the Space's model, Transcribing media without captions through the Space's speech service]
+# The app's own process. On demand, with a two-hour idle stop: a run is given at most 110 minutes
+# from the request that queued it (src/pipeline.ts RUN_DEADLINE_MS), so the Space never stops the
+# process under a run in progress, even after the tab is closed.
 launch:
   kind: process
   runtime: bun
   entry: server.ts
   mode: on-demand
-  idleTimeoutMs: 300000
+  idleTimeoutMs: 7200000
   health: /healthz
-# Add sections from docs/app-spec.md as the app needs them: agents, widgets, tasks, storage, ...
+# The tool's own home and npm cache are rebuilt on demand; they need no backup.
+backup:
+  exclude: ["tool/", "work/"]
