@@ -2,7 +2,7 @@
 # (docs/app-packages.md, spec 2). Change it here, then `space app build summarize`.
 spec: 2
 name: summarize
-version: 0.1.5
+version: 0.1.6
 title: Summarize
 description: Paste a link or drop a file and get a summary beside the full text, for web pages, videos, podcasts and documents. Content is extracted with the open-source tool and skill summarize by steipete (github.com/steipete/summarize, MIT).
 icon: icon.svg
