@@ -236,6 +236,16 @@ $("#theme").addEventListener("click", () => {
   paintChrome();
   chat?.setTheme?.(theme === "system" ? "auto" : theme);
 });
+// In the system bar the panel's language and theme hold, and change while the page is open; not saved.
+addEventListener("space-bar", (e) => {
+  const panel = (e as CustomEvent<{ lang: Lang; theme: Theme }>).detail;
+  theme = panel.theme;
+  chat?.setTheme?.(panel.theme);
+  if (panel.lang === lang) return paintChrome();
+  lang = panel.lang;
+  paintAll();
+  remountChat();
+});
 
 // ---- views (phones) ---------------------------------------------------------------------------
 

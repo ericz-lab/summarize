@@ -107,6 +107,13 @@ Keep `/_space/usage.js` and `/_space/feedback.js` in `index.html`; every visible
 dictionaries; the theme script in `<head>`; tokens, not fixed colours; full-bleed; one filled
 button per screen; relative URLs; never name a model; never pass a key to a tool.
 
+- **System bar.** Inside ai-space the page's header folds away and the panel's one bar stands over it.
+  Every control in the header the person needs carries `data-space-item` (`="main"` for the main
+  action, `="back"` for the way out of what is open), or it cannot be reached there; the logo, the name,
+  中 / EN and the theme button do not. Keep the `bar.js` line in `<head>` and the `space-bar` listener in
+  `app.ts` (docs/app-spec.md#the-system-bar in ai-space). What sits under the header reads its
+  height from `--bar` in `style.css`, which is 0 there.
+
 ## Checks and deploy
 
 - `bun test` in this directory (use a temporary HOME on the Mac).
