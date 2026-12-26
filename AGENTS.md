@@ -70,9 +70,13 @@ check is not caught.
 
 ## Files
 
-- `space.yaml`: spec 2; no `agents`; `idleTimeoutMs: 7200000`; backup excludes `tool/`, `work/`.
+- `space.yaml`: spec 2; the agent `reader`; `idleTimeoutMs: 7200000`; backup excludes `tool/`, `work/`.
 - `server.ts`: routes (`/api/items`, `/api/items/:id`, `.../resummarize`, `.../retry`,
   `.../markdown`, `.../media`, `/api/events`, `/api/status`, `/api/settings`), the chat proxy.
+- `agents/reader.md`: the Reader, the app's agent. It reads untrusted text, so its only allowed tool is
+  `bun cli.ts`, which writes nothing, and it keeps no memory.
+- `cli.ts`: the Reader's commands (`list`, `show`, `text`) on the data directory, opened read-only, so
+  they work in a read-only sandbox and while the app is stopped. Not `src/cli.ts`, the upstream tool.
 - `src/cli.ts` CLI runner and JSON parsing; `src/media.ts` audio, splitting, speech;
   `src/pipeline.ts` queue; `src/summary.ts` prompts; `src/db.ts` storage; `src/urlsafe.ts`;
   `src/kinds.ts`; `src/http.ts` input checks and the Markdown download; `src/errors.ts` codes;
@@ -80,7 +84,7 @@ check is not caught.
 - `public/`: `index.html`, `app.ts` (zh/en dictionaries, every error code in both), `md.ts` (own
   escaping Markdown renderer: no raw HTML, only http(s) links, `rel="noopener noreferrer"`,
   images shown as alt text), `style.css` (template tokens).
-- `tests/server.test.ts`; `third_party/summarize/` upstream licence and attribution.
+- `tests/server.test.ts`, `tests/cli.test.ts`; `third_party/summarize/` upstream licence and attribution.
 
 ## Data (`$SPACE_APP_DATA_DIR`)
 

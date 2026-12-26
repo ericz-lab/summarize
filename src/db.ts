@@ -1,5 +1,6 @@
 // The library: one SQLite file in the app's data directory.
-import { Database } from "bun:sqlite";
+import { constants, Database } from "bun:sqlite";
+import { existsSync } from "node:fs";
 import type { Segment } from "./cli.ts";
 
 export const KINDS = ["web", "youtube", "podcast", "pdf", "file", "audio", "video"] as const;
@@ -49,9 +50,30 @@ export type ListRow = Pick<Item, "id" | "title" | "source_url" | "file_name" | "
 
 const JSON_COLS = ["segments", "options", "run", "progress"] as const;
 
+/**
+ * Opens the library without writing a byte, for commands run in a read-only sandbox. A WAL database whose
+ * `-wal`/`-shm` files are gone (the app is stopped) cannot be opened read-only there, so it is then read as
+ * immutable: with no process holding it, that is what it is.
+ */
+function openReadonly(path: string): Database {
+  try {
+    const db = new Database(path, { readonly: true });
+    db.query("SELECT 1 FROM sqlite_master").get();
+    return db;
+  } catch (err) {
+    if (existsSync(`${path}-wal`)) throw err;
+    const uri = `file:${path.split("/").map(encodeURIComponent).join("/")}?immutable=1`;
+    return new Database(uri, constants.SQLITE_OPEN_READONLY | constants.SQLITE_OPEN_URI);
+  }
+}
+
 export class Store {
   db: Database;
-  constructor(path: string) {
+  constructor(path: string, opts: { readonly?: boolean } = {}) {
+    if (opts.readonly) {
+      this.db = openReadonly(path);
+      return;
+    }
     this.db = new Database(path, { create: true });
     this.db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
     this.db.exec(`CREATE TABLE IF NOT EXISTS items (
@@ -84,9 +106,12 @@ export class Store {
     return this.decode(this.db.query("SELECT * FROM items WHERE id = ?").get(id)) ?? null;
   }
 
-  list(limit = 500): ListRow[] {
+  /** Newest first; `q` keeps those that hold the words in the title, link, file name, text or summary. A limit of -1 is all. */
+  list(limit = 500, q = ""): ListRow[] {
     return (this.db.query(`SELECT id, title, source_url, file_name, kind, status, created_at, updated_at, error_code, progress
-      FROM items ORDER BY created_at DESC, id DESC LIMIT ?`).all(limit) as any[]).map((r) => ({ ...r, progress: r.progress ? JSON.parse(r.progress) : null }));
+      FROM items WHERE ?1 = '' OR instr(lower(coalesce(title, '') || char(10) || coalesce(source_url, '') || char(10) || coalesce(file_name, '')
+        || char(10) || coalesce(summary, '') || char(10) || coalesce(extracted, '')), lower(?1))
+      ORDER BY created_at DESC, id DESC LIMIT ?2`).all(q.trim(), limit) as any[]).map((r) => ({ ...r, progress: r.progress ? JSON.parse(r.progress) : null }));
   }
 
   update(id: number, patch: Partial<Omit<Item, "id" | "created_at">>): Item | null {
