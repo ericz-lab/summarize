@@ -12,7 +12,7 @@ This app is built on work by other people. The skill is theirs; this repository 
 
 | Skill | Author | Licence | Commit used | Where it is here | Changes |
 | --- | --- | --- | --- | --- | --- |
-| [summarize](https://github.com/steipete/summarize) | steipete | MIT | `d8c49b4 (npm @steipete/summarize 0.26.1)` | run with npx at a pinned version; licence and notice in third_party/summarize/ | used for extraction only: its own summarising and transcription providers never run; summaries, the conversation and transcription go through the Space |
+| [summarize](https://github.com/steipete/summarize) | steipete | MIT | `d8c49b4 (npm @steipete/summarize 0.26.1)` | run with npx at a pinned version; licence and notice in third_party/summarize/ | used for extraction only: its own summarising and transcription providers never run; summaries, the Reader agent and transcription go through the Space |
 
 The upstream licence file is kept with each copy. Every AI capability (the agent, text, pictures, speech) goes through the Space's own interfaces; the app holds no model key.
 

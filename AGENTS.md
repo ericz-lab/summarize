@@ -2,8 +2,8 @@
 
 An ai-space app: the person pastes a link (web page, YouTube, podcast, a PDF URL) or drops a file
 (PDF, text, Markdown, audio, video); the app extracts the content with the open-source `summarize`
-CLI and shows a summary beside the full text, with a conversation about that content. Every
-summary stays in a library. This directory is its source; what runs is the installed package,
+CLI and shows a summary beside the full text. Every summary stays in a library, and the app's agent
+answers questions about it. This directory is its source; what runs is the installed package,
 made from it by `space app build summarize`. Licence: MIT (`LICENSE`).
 
 It does not track channels or feeds; it summarises one link or file at a time.
@@ -37,10 +37,12 @@ It does not track channels or feeds; it summarises one link or file at a time.
    paragraph, `## Key points`, and for timed media `## Timeline` with `[m:ss]` stamps. Content over
    120,000 characters is cut into parts of at most 100,000 (tag `summary-part`) and the notes are
    merged (tag `summary`); `run.summaryParts` > 1 makes the page say so. No model is named.
-4. **Conversation**: the Space's chat widget. `server.ts` proxies `/space/chat/*` to
-   `$SPACE_API_URL/api/chat/*` with the app token; the page loads `space/chat/widget.js` at run
-   time and mounts it with `scope: "item:<id>"`; `context()` hands over the title, source,
-   summary and the first 150,000 characters of the extracted text. No agent is declared.
+4. **Conversation**: not in the page. The one way in is the button ai-space draws over the app, which
+   opens a conversation with the agent `reader` beside it. The page says what is open with
+   `spaceTalk.context` (id, title, state; never text) and reads its data again on `spaceTalk.onAnswer`;
+   both are optional (docs/panel.md#page-context in ai-space). What the agent should be able to do is a
+   command in `cli.ts`, described in `agents/reader.md`. The chats of the old question box stay in
+   ai-space's chat store under `item:<id>`; deleting an item no longer deletes them.
 
 Processing runs in the server (`src/pipeline.ts`): a queue, two items at a time, followed by the
 page over SSE (`GET /api/events`). It survives the tab closing: `launch.idleTimeoutMs` is 2 h and
@@ -66,13 +68,13 @@ check is not caught.
 - Optional: `yt-dlp` (media links without captions), `ffmpeg`/`ffprobe` (cutting audio; without it
   only an audio file under 25 MB can be transcribed). Each missing one fails only its own case
   (`needs_ytdlp`, `needs_ffmpeg`).
-- A speech provider on the Space for media without captions; a model for summaries and chat.
+- A speech provider on the Space for media without captions; a model for summaries.
 
 ## Files
 
 - `space.yaml`: spec 2; the agent `reader`; `idleTimeoutMs: 7200000`; backup excludes `tool/`, `work/`.
 - `server.ts`: routes (`/api/items`, `/api/items/:id`, `.../resummarize`, `.../retry`,
-  `.../markdown`, `.../media`, `/api/events`, `/api/status`, `/api/settings`), the chat proxy.
+  `.../markdown`, `.../media`, `/api/events`, `/api/status`, `/api/settings`).
 - `agents/reader.md`: the Reader, the app's agent. It reads untrusted text, so its only allowed tool is
   `bun cli.ts`, which writes nothing, and it keeps no memory.
 - `cli.ts`: the Reader's commands (`list`, `show`, `text`) on the data directory, opened read-only, so
@@ -107,7 +109,7 @@ then run the checks below and one link, one YouTube video with captions and one 
 
 ## Rules (from the template)
 
-Keep `/_space/usage.js` and `/_space/feedback.js` in `index.html`; every visible string in both
+Keep `/_space/usage.js`, `/_space/feedback.js` and `/_space/talk.js` in `index.html`; every visible string in both
 dictionaries; the theme script in `<head>`; tokens, not fixed colours; full-bleed; one filled
 button per screen; relative URLs; never name a model; never pass a key to a tool.
 

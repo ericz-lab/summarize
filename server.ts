@@ -1,5 +1,5 @@
-// Summarize's server: the page, its API and the chat proxy on the port ai-space gives it, loopback
-// only. Bun built-ins only: `space app build` packs these files as they are.
+// Summarize's server: the page and its API on the port ai-space gives it, loopback only. Bun
+// built-ins only: `space app build` packs these files as they are.
 import page from "./public/index.html";
 import { join } from "node:path";
 import { mkdirSync, rmSync, existsSync } from "node:fs";
@@ -100,31 +100,6 @@ function events(req: Request): Response {
   return new Response(stream, { headers: { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" } });
 }
 
-/** /space/chat/* → ${SPACE_API_URL}/api/chat/* with the app's token (core docs/chat.md). */
-async function chatProxy(req: Request, url: URL): Promise<Response> {
-  const base = process.env.SPACE_API_URL, token = process.env.SPACE_APP_TOKEN;
-  if (!base || !token) return json({ ok: false, error: "the Space API is not reachable" }, 503);
-  const target = new URL(`/api/chat/${url.pathname.slice("/space/chat/".length)}${url.search}`, base);
-  const headers = new Headers({ authorization: `Bearer ${token}` });
-  for (const h of ["content-type", "accept", "content-length", "if-none-match"]) {
-    const v = req.headers.get(h);
-    if (v) headers.set(h, v);
-  }
-  const hasBody = !["GET", "HEAD"].includes(req.method);
-  let res: Response;
-  try {
-    res = await fetch(target, { method: req.method, headers, body: hasBody ? req.body : undefined, signal: req.signal, timeout: false, redirect: "manual" } as RequestInit);
-  } catch {
-    return json({ ok: false, error: "the Space API is not reachable" }, 502);
-  }
-  const out = new Headers();
-  for (const h of ["content-type", "cache-control", "etag", "content-length"]) {
-    const v = res.headers.get(h);
-    if (v) out.set(h, v);
-  }
-  return new Response(res.body, { status: res.status, headers: out });
-}
-
 async function media(req: Request, item: Item): Promise<Response> {
   if (!item.file_name || !["audio", "video", "pdf"].includes(item.kind ?? "")) throw new AppError("not_found");
   const path = join(pipeline.uploadDir(item.id), item.file_name);
@@ -143,17 +118,12 @@ async function media(req: Request, item: Item): Promise<Response> {
   return new Response(file, { headers });
 }
 
-async function deleteItem(id: number): Promise<Response> {
+function deleteItem(id: number): Response {
   itemOr404(id);
   pipeline.cancel(id);
   store.delete(id);
   rmSync(pipeline.uploadDir(id), { recursive: true, force: true });
   rmSync(pipeline.workDir(id), { recursive: true, force: true });
-  // The item's conversations go with it.
-  const base = process.env.SPACE_API_URL, token = process.env.SPACE_APP_TOKEN;
-  if (base && token) {
-    await fetch(new URL(`/api/chat/threads?scope=${encodeURIComponent(`item:${id}`)}`, base), { method: "DELETE", headers: { authorization: `Bearer ${token}` } }).catch(() => {});
-  }
   pipeline.emit({ type: "deleted", id });
   return json({ ok: true });
 }
@@ -220,11 +190,7 @@ const server = Bun.serve({
     },
     "/api/items/:id/media": { GET: wrap((req) => media(req, itemOr404(idOf(req)))) },
   },
-  async fetch(req) {
-    const url = new URL(req.url);
-    if (url.pathname.startsWith("/space/chat/")) return chatProxy(req, url);
-    return json({ ok: false, error: "not_found" }, 404);
-  },
+  fetch: () => json({ ok: false, error: "not_found" }, 404),
 });
 
 function shutdown() {

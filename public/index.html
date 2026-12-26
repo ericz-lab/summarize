@@ -26,6 +26,8 @@
     <script>(function(){var s=document.createElement("script");s.src="/_space/usage.js";s.defer=true;document.head.appendChild(s)})()</script>
     <!-- The space's Fix this button (docs/feedback.md): shows only when Settings → Fix this turns it on for this app. -->
     <script>(function(){var s=document.createElement("script");s.src="/_space/feedback.js";s.defer=true;document.head.appendChild(s)})()</script>
+    <!-- The conversation beside the app (docs/panel.md#page-context): optional, app.ts waits for its load event. -->
+    <script>(function(){var s=document.createElement("script");s.src="/_space/talk.js";s.defer=true;document.head.appendChild(s)})()</script>
   </head>
   <body data-view="result">
     <header class="bar" data-space-bar>
@@ -42,7 +44,6 @@
     <nav class="views" id="views" role="tablist">
       <button type="button" role="tab" data-view="list" data-i18n="viewList"></button>
       <button type="button" role="tab" data-view="result" data-i18n="viewResult"></button>
-      <button type="button" role="tab" data-view="chat" data-i18n="viewChat"></button>
     </nav>
     <main class="cols">
       <aside class="col list" id="list">
@@ -131,11 +132,6 @@
           <div class="scroll" id="item-body"></div>
         </div>
       </section>
-
-      <aside class="col chat" id="chat">
-        <p class="muted line" id="chat-empty"></p>
-        <div class="chat-mount" id="chat-mount" hidden></div>
-      </aside>
     </main>
     <script type="module" src="./app.ts"></script>
   </body>
